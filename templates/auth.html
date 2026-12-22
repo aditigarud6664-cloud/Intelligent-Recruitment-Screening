@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Create account' if mode=='register' else 'Login' }} | Intelligent Resume Screening{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <section class="auth-visual">
+    <div class="auth-brand-lockup"><span class="auth-logo">▣<i>✦</i></span><div><h1>Intelligent<br>Recruitment<br>Screening</h1><p>AI-Powered Hiring Platform</p></div></div>
+    <div class="auth-rule"></div>
+    <div class="auth-benefit"><span>▤</span>Screen resumes with AI</div>
+    <div class="auth-benefit"><span>⌘</span>Conduct aptitude &amp; technical tests</div>
+    <div class="auth-benefit"><span>▥</span>Evaluate &amp; rank candidates</div>
+    <div class="auth-illustration"><div class="resume-sheet"><div class="resume-avatar">●</div><div class="resume-lines"><b></b><i></i><i></i><b></b><i></i></div><div class="resume-tick">✓</div></div><div class="match-bubble">92%<small>Match</small></div><div class="search-glass">⌕</div></div>
+    <p class="auth-tagline">Find the right talent. Make confident decisions.</p>
+  </section>
+  <section class="auth-form-side">
+    <form class="auth-card auth-card-modern" method="post">
+      <div class="eyebrow">{{ 'GET STARTED' if mode=='register' else 'WELCOME BACK' }}</div>
+      <h2>{{ 'Create your account' if mode=='register' else 'Login to Your Account' }}</h2>
+      {% if mode=='register' %}
+        <label>Full name<input name="name" required placeholder="Enter your full name"></label>
+      {% endif %}
+      {% if mode=='login' %}
+      <div class="role-switch">
+        <label><input type="radio" name="role" value="recruiter" checked><span>♟ Recruiter</span></label>
+        <label><input type="radio" name="role" value="candidate"><span>♟ Candidate</span></label>
+      </div>
+      {% endif %}
+      <label class="auth-input">Email address<input type="email" name="email" required placeholder="Enter email address" autocomplete="email"></label>
+      {% if mode=='register' %}
+        <label>Mobile number<input name="phone" placeholder="10-digit number"></label>
+        <label>Company name <small>(recruiters)</small><input name="company" placeholder="Company / organisation"></label>
+        <label>Account type<select name="role"><option value="candidate">Candidate</option><option value="recruiter">Recruiter</option></select></label>
+      {% endif %}
+      <label class="auth-input">Password<input type="password" name="password" minlength="8" required placeholder="Enter password" autocomplete="{{ 'new-password' if mode=='register' else 'current-password' }}"></label>
+      {% if mode=='login' %}<div class="auth-options"><label class="remember"><input type="checkbox" name="remember"> Remember me</label><a href="{{ url_for('forgot_password') }}">Forgot password?</a></div>{% endif %}
+      <button class="btn full auth-submit">{{ 'Create account' if mode=='register' else 'Login' }}</button>
+      <div class="auth-or"><span></span>OR<span></span></div>
+      <button type="button" class="google-placeholder" title="Google sign-in is not configured yet" onclick="alert('Google sign-in will be available after OAuth credentials are configured.')"><b>G</b> Continue with Google</button>
+      <p class="auth-switch">{% if mode=='register' %}Already registered? <a href="{{ url_for('login') }}">Login</a>{% else %}New here? <a href="{{ url_for('register') }}">Create an account</a>{% endif %}</p>
+    </form>
+  </section>
+</div>
+{% endblock %}

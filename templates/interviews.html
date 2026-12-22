@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block content %}
+<div class="page-head"><div><div class="eyebrow">INTERVIEW MANAGEMENT</div><h1>{{ 'Scheduled Interviews' if session.role=='recruiter' else 'My Interviews' }}</h1><p>Review upcoming interview appointments and joining details.</p></div></div>
+<section class="form-card">
+{% if interviews %}<div class="table-wrap"><table><thead><tr><th>Date &amp; time</th><th>{{ 'Candidate' if session.role=='recruiter' else 'Recruiter' }}</th><th>Designation</th><th>Mode</th><th>Details</th><th>Status</th></tr></thead><tbody>
+{% for i in interviews %}<tr><td>{{ i.scheduled_at.strftime('%d %b %Y, %I:%M %p') }}</td><td>{{ i.candidate_name if session.role=='recruiter' else i.recruiter_name }}<small>{{ i.candidate_email if session.role=='recruiter' else '' }}</small></td><td>{{ i.title }}</td><td>{{ i.mode }}</td><td>{% if i.meeting_link %}<a href="{{ i.meeting_link }}" target="_blank" rel="noopener">Join meeting</a>{% elif i.location %}{{ i.location }}{% else %}To be shared{% endif %}</td><td><span class="status">{{ i.status }}</span></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<div class="empty-state"><h3>No interviews scheduled yet</h3><p>Interview appointments will appear here once a recruiter schedules them.</p></div>{% endif %}
+</section>{% endblock %}

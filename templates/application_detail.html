@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">APPLICATION / {{ a.title }}</div>
+    <h1>{{ a.candidate_name if session.role=='recruiter' else a.title }}</h1>
+    <p>{{ a.candidate_email if session.role=='recruiter' else 'Your recruitment progress and assessment results.' }}</p>
+  </div>
+  {% if session.role=='recruiter' %}
+  <a class="btn ghost" href="{{ url_for('download_resume',app_id=a.id) }}">↓ Download resume</a>
+  {% endif %}
+</div>
+
+<div class="score-grid">
+  <div class="score-card"><span>Resume match</span><strong>{{ '%.1f'|format(a.resume_score or 0) }}%</strong><small>Weighted contribution: {{ '%.2f'|format(((a.resume_score or 0)|float)*0.4) }}/40</small></div>
+  <div class="score-card"><span>Aptitude</span><strong>{{ '%.1f'|format(a.aptitude_score or 0) }}%</strong><small>Weighted contribution: {{ '%.2f'|format(((a.aptitude_score or 0)|float)*0.25) }}/25</small></div>
+  <div class="score-card"><span>Technical</span><strong>{{ '%.1f'|format(a.technical_score or 0) }}%</strong><small>Weighted contribution: {{ '%.2f'|format(((a.technical_score or 0)|float)*0.35) }}/35</small></div>
+  <div class="score-card highlight"><span>Final score</span><strong>{{ '%.2f'|format(a.final_score or 0) }}%</strong><small>Out of 100</small></div>
+</div>
+
+<section class="form-card resume-analysis-card">
+  <h2>Resume matching breakdown</h2>
+  <p class="muted">Resume score = Skills 50% + Qualification 20% + Experience 15% + Projects &amp; relevant keywords 15%.</p>
+  <div class="score-grid">
+    {% set c = analysis.get('components', {}) %}
+    {% for key,label,weight in [('skills','Required skills',50),('qualification','Qualification',20),('experience','Experience',15),('projects_keywords','Projects & relevant keywords',15)] %}
+    <div class="score-card">
+      <span>{{ label }} <small>({{ weight }}%)</small></span>
+      <strong>{{ '%.1f'|format(c.get(key,0)|float) }}%</strong>
+      <small>Contribution: {{ '%.2f'|format((c.get(key,0)|float)*weight/100) }}/{{ weight }}</small>
+    </div>
+    {% endfor %}
+  </div>
+  {% if analysis %}
+    <div class="two-col">
+      <div>
+        <h3>Matched skills</h3>
+        {% if analysis.get('matched_skills') %}
+          <div class="skill-tags">{% for skill in analysis.get('matched_skills',[]) %}<span class="status good">{{ skill }}</span>{% endfor %}</div>
+        {% else %}<p class="muted">No required skills matched.</p>{% endif %}
+      </div>
+      <div>
+        <h3>Missing skills</h3>
+        {% if analysis.get('missing_skills') %}
+          <div class="skill-tags">{% for skill in analysis.get('missing_skills',[]) %}<span class="status danger">{{ skill }}</span>{% endfor %}</div>
+        {% else %}<p class="muted">No missing required skills.</p>{% endif %}
+      </div>
+    </div>
+    <p class="muted">Detected experience: {{ analysis.get('candidate_experience_years_detected',0) }} years. Relevant job-description keywords: {{ analysis.get('relevant_keywords',[])|join(', ') or 'None detected' }}.</p>
+  {% else %}
+    <p class="muted">This application was created before the detailed resume analysis was added. New applications will include this breakdown. Reapply with the resume to generate a new analysis.</p>
+  {% endif %}
+</section>
+
+<div class="two-col">
+  <section class="form-card">
+    <h2>Assessment progress</h2>
+    {% for stage in ['aptitude','technical'] %}
+      {% set done=assessments|selectattr('stage','equalto',stage)|list %}
+      <div class="progress-row"><span>{{ stage|title }} test</span>{% if done %}<b class="good">Completed · {{ done[0].score }}%</b>{% else %}<b class="pending">Pending</b>{% endif %}</div>
+    {% endfor %}
+    <p class="muted">Assessment tests are one-time submissions. Camera and browser focus checks are recorded during each test.</p>
+    {% if session.role=='candidate' %}
+    <div class="button-row">
+      <a class="btn small" href="{{ url_for('assessment',app_id=a.id,stage='aptitude') }}">{{ 'Aptitude submitted' if assessments|selectattr('stage','equalto','aptitude')|list else 'Start aptitude test' }}</a>
+      <a class="btn small" href="{{ url_for('assessment',app_id=a.id,stage='technical') }}">{{ 'Technical submitted' if assessments|selectattr('stage','equalto','technical')|list else 'Start technical test' }}</a>
+    </div>
+    {% endif %}
+  </section>
+  <section class="form-card">
+    <h2>Recruiter decision</h2>
+    <div class="status large-status">{{ a.status }}</div>
+    {% if session.role=='recruiter' %}
+    <form method="post" action="{{ url_for('update_status',app_id=a.id) }}">
+      <label>Update candidate status<select name="status">{% for s in ['In Review','Shortlisted','Recommended','Rejected','Hired'] %}<option {{ 'selected' if a.status==s else '' }}>{{ s }}</option>{% endfor %}</select></label>
+      <button class="btn full">Save decision</button>
+    </form>
+    {% else %}<p class="muted">Your recruiter will update your application status after reviewing your assessment.</p>{% endif %}
+  </section>
+</div>
+
+{% if session.role=='recruiter' %}
+<section class="form-card interview-schedule-card">
+  <h2>Schedule an interview</h2>
+  {% if a.status in ['Shortlisted','Recommended','Hired'] %}
+  <form method="post" action="{{ url_for('schedule_interview',app_id=a.id) }}" class="interview-form">
+    <label>Date and time<input type="datetime-local" name="scheduled_at" required></label>
+    <label>Duration<select name="duration_minutes"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="90">90 minutes</option></select></label>
+    <label>Interview mode<select name="mode"><option>Online</option><option>In-person</option></select></label>
+    <label>Meeting link<input type="url" name="meeting_link" placeholder="https://meet.google.com/..."></label>
+    <label>Office / interview location<input name="location" placeholder="Office address (for in-person)"></label>
+    <label class="wide-field">Notes for candidate<textarea name="notes" rows="2" placeholder="Topics to prepare, documents to bring..."></textarea></label>
+    <button class="btn">Schedule interview</button>
+  </form>
+  {% else %}<p class="muted">Shortlist or recommend this candidate before scheduling an interview.</p>{% endif %}
+  {% if interviews %}<h3>Interview appointments</h3>{% for i in interviews %}<div class="interview-row"><b>{{ i.scheduled_at.strftime('%d %b %Y, %I:%M %p') }}</b><span>{{ i.mode }} · {{ i.duration_minutes }} minutes</span>{% if i.meeting_link %}<a href="{{ i.meeting_link }}" target="_blank" rel="noopener">Meeting link</a>{% endif %}</div>{% endfor %}{% endif %}
+</section>
+{% else %}
+<section class="form-card"><h2>Interview schedule</h2>{% if interviews %}{% for i in interviews %}<div class="interview-row"><b>{{ i.scheduled_at.strftime('%d %b %Y, %I:%M %p') }}</b><span>{{ i.mode }} · {{ i.duration_minutes }} minutes</span>{% if i.meeting_link %}<a href="{{ i.meeting_link }}" target="_blank" rel="noopener">Join meeting</a>{% endif %}{% if i.location %}<span>{{ i.location }}</span>{% endif %}{% if i.notes %}<p>{{ i.notes }}</p>{% endif %}</div>{% endfor %}{% else %}<p class="muted">No interview has been scheduled yet.</p>{% endif %}</section>
+{% endif %}
+{% endblock %}
