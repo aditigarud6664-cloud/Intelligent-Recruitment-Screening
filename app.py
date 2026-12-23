@@ -17,9 +17,16 @@ except ImportError:
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.getenv('SECRET_KEY', 'change-this-secret-before-deployment'),
-    MYSQL_HOST=os.getenv('DB_HOST', 'localhost'), MYSQL_PORT=int(os.getenv('DB_PORT', 3306)),
-    MYSQL_USER=os.getenv('DB_USER', 'root'), MYSQL_PASSWORD=os.getenv('DB_PASSWORD', ''),
-    MYSQL_DB=os.getenv('DB_NAME', 'intelligent_resume_screening'),
+    # Prefer Vercel MYSQL_* variables; keep DB_* fallbacks for local .env compatibility.
+    MYSQL_HOST=os.getenv('MYSQL_HOST') or os.getenv('DB_HOST', 'localhost'),
+    MYSQL_PORT=int(os.getenv('MYSQL_PORT') or os.getenv('DB_PORT', 3306)),
+    MYSQL_USER=os.getenv('MYSQL_USER') or os.getenv('DB_USER', 'root'),
+    MYSQL_PASSWORD=os.getenv('MYSQL_PASSWORD') or os.getenv('DB_PASSWORD', ''),
+    MYSQL_DB=os.getenv('MYSQL_DB') or os.getenv('DB_NAME', 'intelligent_resume_screening'),
+    MYSQL_SSL_CA=os.getenv(
+        'MYSQL_SSL_CA',
+        os.path.join(app.root_path, 'certs', 'isrgrootx1.pem')
+    ),
     UPLOAD_FOLDER=os.path.join(app.root_path, 'uploads'), MAX_CONTENT_LENGTH=5*1024*1024,
     SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax'
 )
@@ -41,7 +48,32 @@ class _MySQLCompat:
     def connection(self):
         from flask import g
         if 'db_conn' not in g:
-            g.db_conn = pymysql.connect(host=app.config['MYSQL_HOST'], port=app.config['MYSQL_PORT'], user=app.config['MYSQL_USER'], password=app.config['MYSQL_PASSWORD'], database=app.config['MYSQL_DB'], charset='utf8mb4', cursorclass=DictCursor, autocommit=False)
+            db_host = app.config['MYSQL_HOST']
+            connect_args = {
+                'host': db_host,
+                'port': app.config['MYSQL_PORT'],
+                'user': app.config['MYSQL_USER'],
+                'password': app.config['MYSQL_PASSWORD'],
+                'database': app.config['MYSQL_DB'],
+                'charset': 'utf8mb4',
+                'cursorclass': DictCursor,
+                'autocommit': False,
+                'connect_timeout': 10,
+                'read_timeout': 30,
+                'write_timeout': 30,
+            }
+
+            # TiDB Cloud public endpoints require TLS certificate verification.
+            if db_host and db_host.lower() not in ('localhost', '127.0.0.1'):
+                ca_file = app.config['MYSQL_SSL_CA']
+                if not os.path.isfile(ca_file):
+                    raise RuntimeError(
+                        f'TiDB CA certificate not found at {ca_file}. '
+                        'Deploy certs/isrgrootx1.pem with the application.'
+                    )
+                connect_args['ssl'] = {'ca': ca_file}
+
+            g.db_conn = pymysql.connect(**connect_args)
         return g.db_conn
 mysql = _MySQLCompat()
 
