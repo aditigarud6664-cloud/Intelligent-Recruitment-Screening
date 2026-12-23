@@ -23,7 +23,19 @@ app.config.update(
     UPLOAD_FOLDER=os.path.join(app.root_path, 'uploads'), MAX_CONTENT_LENGTH=5*1024*1024,
     SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax'
 )
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+import os
+
+# Configure upload directory for local and Vercel environments
+if os.environ.get("VERCEL"):
+    UPLOAD_FOLDER = "/tmp/uploads"
+else:
+    UPLOAD_FOLDER = os.path.join(
+        app.root_path, "uploads"
+    )
+
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+
+os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 class _MySQLCompat:
     @property
     def connection(self):
