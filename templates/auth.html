@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}{{ 'Create account' if mode=='register' else 'Login' }} | Intelligent Resume Screening{% endblock %}
+{% block title %}{{ 'Create account' if mode=='register' else 'Login' }} | Intelligent Recruitment Screening{% endblock %}
 {% block content %}
 <div class="auth-shell">
   <section class="auth-visual">
@@ -26,9 +26,35 @@
       {% endif %}
       <label class="auth-input">Email address<input type="email" name="email" required placeholder="Enter email address" autocomplete="email"></label>
       {% if mode=='register' %}
-        <label>Mobile number<input name="phone" placeholder="10-digit number"></label>
-        <label>Company name <small>(recruiters)</small><input name="company" placeholder="Company / organisation"></label>
-        <label>Account type<select name="role"><option value="candidate">Candidate</option><option value="recruiter">Recruiter</option></select></label>
+        <label>Mobile number<input name="phone" type="tel" placeholder="10-digit number" pattern="[0-9+() -]{8,20}"></label>
+        <label>Account type
+          <select name="role" id="register-role">
+            <option value="candidate">Candidate</option>
+            <option value="recruiter">Recruiter</option>
+          </select>
+        </label>
+        <div id="recruiter-company-fields" hidden>
+          <div class="auth-section-heading">Company information</div>
+          <label>Company name *<input name="company" data-recruiter-required="true" placeholder="Company / organisation"></label>
+          <label>Company website<input name="company_website" type="url" placeholder="https://www.company.com"></label>
+          <label>Industry *
+            <select name="industry" data-recruiter-required="true">
+              <option value="">Select industry</option>
+              <option>Information Technology</option><option>Manufacturing</option><option>Healthcare</option>
+              <option>Finance and Banking</option><option>Education</option><option>Consulting</option><option>Retail</option><option>Other</option>
+            </select>
+          </label>
+          <label>Company size *
+            <select name="company_size" data-recruiter-required="true">
+              <option value="">Select company size</option>
+              <option value="1-10">1–10 employees</option><option value="11-50">11–50 employees</option>
+              <option value="51-200">51–200 employees</option><option value="201-500">201–500 employees</option>
+              <option value="501-1000">501–1000 employees</option><option value="1000+">1000+ employees</option>
+            </select>
+          </label>
+          <label>Company location *<input name="company_location" data-recruiter-required="true" placeholder="City, State, Country"></label>
+          <label>Your designation *<input name="designation" data-recruiter-required="true" placeholder="HR Manager / Recruiter"></label>
+        </div>
       {% endif %}
       <label class="auth-input">Password<input type="password" name="password" minlength="8" required placeholder="Enter password" autocomplete="{{ 'new-password' if mode=='register' else 'current-password' }}"></label>
       {% if mode=='login' %}<div class="auth-options"><label class="remember"><input type="checkbox" name="remember"> Remember me</label><a href="{{ url_for('forgot_password') }}">Forgot password?</a></div>{% endif %}
@@ -39,4 +65,22 @@
     </form>
   </section>
 </div>
+{% if mode=='register' %}
+<script>
+(function () {
+  const role = document.getElementById('register-role');
+  const fields = document.getElementById('recruiter-company-fields');
+  if (!role || !fields) return;
+  function syncRecruiterFields() {
+    const show = role.value === 'recruiter';
+    fields.hidden = !show;
+    fields.querySelectorAll('[data-recruiter-required="true"]').forEach((input) => {
+      input.required = show;
+    });
+  }
+  role.addEventListener('change', syncRecruiterFields);
+  syncRecruiterFields();
+})();
+</script>
+{% endif %}
 {% endblock %}
