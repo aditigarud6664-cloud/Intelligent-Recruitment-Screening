@@ -1,1 +1,72 @@
-{% extends 'base.html' %}{% block content %}<div class="page-head"><div><div class="eyebrow">RECRUITER WORKSPACE</div><h1>Welcome, {{ session.name }} 👋</h1><p>Manage job openings and make data-driven hiring decisions.</p></div><a class="btn" href="{{ url_for('create_job') }}">＋ Create Job</a></div><div class="stats"><div class="stat"><span>Active job posts</span><strong>{{ stats.jobs or 0 }}</strong><small>Published roles</small></div><div class="stat"><span>Total applicants</span><strong>{{ stats.applicants or 0 }}</strong><small>Across your jobs</small></div><div class="stat"><span>Assessment records</span><strong>{{ stats.assessments or 0 }}</strong><small>Submitted tests</small></div><div class="stat"><span>Evaluation weights</span><strong>40/25/35</strong><small>Resume / Aptitude / Technical</small></div></div><div class="section-head"><h2>Your job openings</h2><a href="{{ url_for('jobs') }}">View all →</a></div><div class="table-wrap"><table><thead><tr><th>Job designation</th><th>Department</th><th>Applicants</th><th>Deadline</th><th>Action</th></tr></thead><tbody>{% for j in jobs %}<tr><td><b>{{ j.title }}</b></td><td>{{ j.department }}</td><td>{{ j.applicants }}</td><td>{{ j.deadline or '—' }}</td><td><a class="text-link" href="{{ url_for('recruiter_applications') }}">View candidates</a></td></tr>{% else %}<tr><td colspan="5" class="empty">No jobs yet. Create your first opening.</td></tr>{% endfor %}</tbody></table></div><div class="section-head"><h2>Recent applications</h2><a href="{{ url_for('recruiter_applications') }}">Open rankings →</a></div><div class="table-wrap"><table><thead><tr><th>Candidate</th><th>Designation</th><th>Final score</th><th>Status</th><th></th></tr></thead><tbody>{% for a in recent %}<tr><td>{{ a.candidate_name }}</td><td>{{ a.title }}</td><td><b>{{ '%.2f'|format(a.final_score or 0) }}%</b></td><td><span class="status">{{ a.status }}</span></td><td><a class="text-link" href="{{ url_for('application_detail',app_id=a.id) }}">Details</a></td></tr>{% else %}<tr><td colspan="5" class="empty">Applications will appear here.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">RECRUITER WORKSPACE</div>
+    <h1>Welcome, {{ session.name }} 👋</h1>
+    <p>Manage job openings and make data-driven hiring decisions.</p>
+  </div>
+  <a class="btn" href="{{ url_for('create_job') }}">＋ Create Job</a>
+</div>
+
+<section class="panel" style="margin-bottom:24px;">
+  <div class="section-head">
+   <h2>Company profile</h2>
+<a class="btn" href="{{ url_for('edit_company_profile') }}">
+    Edit Company Profile
+</a>
+    <span class="status">Recruiter information</span>
+  </div>
+  {% if recruiter %}
+  <div class="stats">
+    <div class="stat"><span>Company name</span><strong>{{ recruiter.company or 'Not provided' }}</strong></div>
+    <div class="stat"><span>Industry</span><strong>{{ recruiter.industry or 'Not provided' }}</strong></div>
+    <div class="stat"><span>Company size</span><strong>{{ recruiter.company_size or 'Not provided' }}</strong></div>
+    <div class="stat"><span>Designation</span><strong>{{ recruiter.designation or 'Not provided' }}</strong></div>
+  </div>
+  <p><b>Location:</b> {{ recruiter.company_location or 'Not provided' }}</p>
+  <p><b>Website:</b>
+    {% if recruiter.company_website %}
+      <a class="text-link" href="{{ recruiter.company_website }}" target="_blank" rel="noopener noreferrer">{{ recruiter.company_website }}</a>
+    {% else %}Not provided{% endif %}
+  </p>
+  {% else %}
+    <p>Company profile details are not available. Please check the recruiter registration information.</p>
+  {% endif %}
+</section>
+
+<div class="stats">
+  <div class="stat"><span>Active job posts</span><strong>{{ stats.jobs or 0 }}</strong><small>Published roles</small></div>
+  <div class="stat"><span>Total applicants</span><strong>{{ stats.applicants or 0 }}</strong><small>Across your jobs</small></div>
+  <div class="stat"><span>Assessment records</span><strong>{{ stats.assessments or 0 }}</strong><small>Submitted tests</small></div>
+  <div class="stat"><span>Evaluation weights</span><strong>40/25/35</strong><small>Resume / Aptitude / Technical</small></div>
+</div>
+
+<div class="section-head"><h2>Your job openings</h2><a href="{{ url_for('jobs') }}">View all →</a></div>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Job designation</th><th>Department</th><th>Applicants</th><th>Deadline</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for j in jobs %}
+      <tr><td><b>{{ j.title }}</b></td><td>{{ j.department }}</td><td>{{ j.applicants }}</td><td>{{ j.deadline or '—' }}</td><td><a class="text-link" href="{{ url_for('recruiter_applications') }}">View candidates</a></td></tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">No jobs yet. Create your first opening.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="section-head"><h2>Recent applications</h2><a href="{{ url_for('recruiter_applications') }}">Open rankings →</a></div>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Candidate</th><th>Designation</th><th>Final score</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for a in recent %}
+      <tr><td>{{ a.candidate_name }}</td><td>{{ a.title }}</td><td><b>{{ '%.2f'|format(a.final_score or 0) }}%</b></td><td><span class="status">{{ a.status }}</span></td><td><a class="text-link" href="{{ url_for('application_detail',app_id=a.id) }}">Details</a></td></tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">Applications will appear here.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

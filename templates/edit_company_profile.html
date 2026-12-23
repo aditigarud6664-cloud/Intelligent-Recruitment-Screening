@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Edit Company Profile | Intelligent Recruitment Screening{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">RECRUITER SETTINGS</div>
+    <h1>Edit company profile</h1>
+    <p>Keep your organisation and recruiter information up to date.</p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+</div>
+
+<form class="auth-card" method="post">
+  <label>Company name *
+    <input name="company" required maxlength="160" value="{{ recruiter.company or '' }}" placeholder="Company / organisation">
+  </label>
+
+  <label>Company website
+    <input name="company_website" type="url" maxlength="255" value="{{ recruiter.company_website or '' }}" placeholder="https://www.company.com">
+  </label>
+
+  <label>Industry *
+    <select name="industry" required>
+      <option value="">Select industry</option>
+      {% for item in ['Information Technology', 'Manufacturing', 'Healthcare', 'Finance and Banking', 'Education', 'Consulting', 'Retail', 'Other'] %}
+      <option value="{{ item }}" {% if recruiter.industry == item %}selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  <label>Company size *
+    <select name="company_size" required>
+      <option value="">Select company size</option>
+      {% for item in ['1-10', '11-50', '51-200', '201-500', '501-1000', '1000+'] %}
+      <option value="{{ item }}" {% if recruiter.company_size == item %}selected{% endif %}>{{ item }} employees</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  <label>Company location *
+    <input name="company_location" required maxlength="180" value="{{ recruiter.company_location or '' }}" placeholder="City, State, Country">
+  </label>
+
+  <label>Your designation *
+    <input name="designation" required maxlength="120" value="{{ recruiter.designation or '' }}" placeholder="HR Manager / Recruiter">
+  </label>
+
+  <button class="btn full" type="submit">Save company profile</button>
+</form>
+{% endblock %}

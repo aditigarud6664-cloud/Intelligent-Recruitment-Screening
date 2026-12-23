@@ -299,13 +299,30 @@ def index():
 def register():
     if request.method=='POST':
         name=request.form.get('name','').strip(); email=request.form.get('email','').strip().lower(); password=request.form.get('password',''); role=request.form.get('role','candidate')
+        phone = request.form.get('phone', '').strip()
+        company = request.form.get('company', '').strip() if role == 'recruiter' else None
+        company_website = request.form.get('company_website', '').strip() if role == 'recruiter' else None
+        industry = request.form.get('industry', '').strip() if role == 'recruiter' else None
+        company_size = request.form.get('company_size', '').strip() if role == 'recruiter' else None
+        company_location = request.form.get('company_location', '').strip() if role == 'recruiter' else None
+        designation = request.form.get('designation', '').strip() if role == 'recruiter' else None
+        recruiter_fields = (company, industry, company_size, company_location, designation)
         if role not in ('candidate','recruiter') or not name or not email or len(password)<8:
             flash('Enter valid details. Password must be at least 8 characters.','danger')
+        elif role == 'recruiter' and not all(recruiter_fields):
+            flash('Please complete all required company and recruiter details.','danger')
         else:
             try:
-                db_exec("INSERT INTO users(name,email,password_hash,role,phone,company) VALUES(%s,%s,%s,%s,%s,%s)",(name,email,generate_password_hash(password),role,request.form.get('phone'),request.form.get('company')),commit=True)
+                db_exec("""INSERT INTO users
+                    (name,email,password_hash,role,phone,company,company_website,industry,company_size,company_location,designation)
+                    VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                    (name,email,generate_password_hash(password),role,phone,company,company_website,
+                     industry,company_size,company_location,designation),commit=True)
                 flash('Account created. Please sign in.','success'); return redirect(url_for('login'))
-            except Exception: mysql.connection.rollback(); flash('Email already registered or registration failed.','danger')
+            except Exception:
+                mysql.connection.rollback()
+                app.logger.exception('Registration failed')
+                flash('Email already registered or registration failed.','danger')
     return render_template('auth.html', mode='register')
 
 @app.route('/login', methods=['GET','POST'])
@@ -323,16 +340,132 @@ def logout(): session.clear(); return redirect(url_for('index'))
 @app.route('/dashboard')
 @login_required()
 def dashboard():
-    uid=session['user_id']
-    if session['role']=='recruiter':
-        stats=db_exec("SELECT COUNT(*) jobs,(SELECT COUNT(*) FROM applications a JOIN jobs j ON j.id=a.job_id WHERE j.recruiter_id=%s) applicants,(SELECT COUNT(*) FROM assessments x JOIN applications a ON a.id=x.application_id JOIN jobs j ON j.id=a.job_id WHERE j.recruiter_id=%s) assessments FROM jobs WHERE recruiter_id=%s",(uid,uid,uid),one=True)
-        jobs=db_exec("SELECT j.*,COUNT(a.id) applicants FROM jobs j LEFT JOIN applications a ON a.job_id=j.id WHERE j.recruiter_id=%s GROUP BY j.id ORDER BY j.created_at DESC",(uid,),all_rows=True)
-        recent=db_exec("SELECT a.id,a.final_score,a.status,u.name candidate_name,j.title FROM applications a JOIN users u ON u.id=a.candidate_id JOIN jobs j ON j.id=a.job_id WHERE j.recruiter_id=%s ORDER BY a.applied_at DESC LIMIT 8",(uid,),all_rows=True)
-        return render_template('recruiter_dashboard.html',stats=stats,jobs=jobs,recent=recent)
-    stats=db_exec("SELECT COUNT(*) applications,SUM(status='Shortlisted') shortlisted FROM applications WHERE candidate_id=%s",(uid,),one=True)
-    apps=db_exec("SELECT a.*,j.title,j.department FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.candidate_id=%s ORDER BY a.applied_at DESC",(uid,),all_rows=True)
-    jobs=db_exec("SELECT j.*,u.company FROM jobs j JOIN users u ON u.id=j.recruiter_id WHERE j.active=1 AND (j.deadline IS NULL OR j.deadline>=CURDATE()) ORDER BY j.created_at DESC LIMIT 6",all_rows=True)
-    return render_template('candidate_dashboard.html',stats=stats,apps=apps,jobs=jobs)
+    uid = session['user_id']
+
+    if session['role'] == 'recruiter':
+        stats = db_exec(
+            """SELECT COUNT(*) jobs,
+            (SELECT COUNT(*) FROM applications a
+             JOIN jobs j ON j.id=a.job_id
+             WHERE j.recruiter_id=%s) applicants,
+            (SELECT COUNT(*) FROM assessments x
+             JOIN applications a ON a.id=x.application_id
+             JOIN jobs j ON j.id=a.job_id
+             WHERE j.recruiter_id=%s) assessments
+             FROM jobs WHERE recruiter_id=%s""",
+            (uid, uid, uid), one=True
+        )
+
+        jobs = db_exec(
+            """SELECT j.*, COUNT(a.id) applicants
+            FROM jobs j
+            LEFT JOIN applications a ON a.job_id=j.id
+            WHERE j.recruiter_id=%s
+            GROUP BY j.id ORDER BY j.created_at DESC""",
+            (uid,), all_rows=True
+        )
+
+        recent = db_exec(
+            """SELECT a.id, a.final_score, a.status,
+            u.name candidate_name, j.title
+            FROM applications a
+            JOIN users u ON u.id=a.candidate_id
+            JOIN jobs j ON j.id=a.job_id
+            WHERE j.recruiter_id=%s
+            ORDER BY a.applied_at DESC LIMIT 8""",
+            (uid,), all_rows=True
+        )
+
+        recruiter = db_exec(
+            """SELECT company, company_website, industry,
+            company_size, company_location, designation
+            FROM users WHERE id=%s""",
+            (uid,), one=True
+        )
+
+        return render_template(
+            'recruiter_dashboard.html',
+            stats=stats,
+            jobs=jobs,
+            recent=recent,
+            recruiter=recruiter
+        )
+
+    stats = db_exec(
+        """SELECT COUNT(*) applications,
+        SUM(status='Shortlisted') shortlisted
+        FROM applications WHERE candidate_id=%s""",
+        (uid,), one=True
+    )
+
+    apps = db_exec(
+        """SELECT a.*, j.title, j.department
+        FROM applications a
+        JOIN jobs j ON j.id=a.job_id
+        WHERE a.candidate_id=%s
+        ORDER BY a.applied_at DESC""",
+        (uid,), all_rows=True
+    )
+
+    jobs = db_exec(
+        """SELECT j.*, u.company
+        FROM jobs j
+        JOIN users u ON u.id=j.recruiter_id
+        WHERE j.active=1
+        AND (j.deadline IS NULL OR j.deadline>=CURDATE())
+        ORDER BY j.created_at DESC LIMIT 6""",
+        all_rows=True
+    )
+
+    return render_template(
+        'candidate_dashboard.html',
+        stats=stats,
+        apps=apps,
+        jobs=jobs
+    )
+
+
+
+@app.route('/recruiter/company-profile', methods=['GET', 'POST'])
+@login_required('recruiter')
+def edit_company_profile():
+    uid = session['user_id']
+
+    if request.method == 'POST':
+        company = request.form.get('company', '').strip()
+        company_website = request.form.get('company_website', '').strip()
+        industry = request.form.get('industry', '').strip()
+        company_size = request.form.get('company_size', '').strip()
+        company_location = request.form.get('company_location', '').strip()
+        designation = request.form.get('designation', '').strip()
+
+        if not all([company, industry, company_size, company_location, designation]):
+            flash('Please complete all required company profile fields.', 'danger')
+        elif company_website and not re.match(r'^https?://', company_website, re.I):
+            flash('Company website must start with http:// or https://.', 'danger')
+        else:
+            db_exec(
+                """UPDATE users
+                   SET company=%s, company_website=%s, industry=%s,
+                       company_size=%s, company_location=%s, designation=%s
+                   WHERE id=%s AND role='recruiter'""",
+                (company, company_website or None, industry, company_size,
+                 company_location, designation, uid),
+                commit=True
+            )
+            flash('Company profile updated successfully.', 'success')
+            return redirect(url_for('dashboard'))
+
+    recruiter = db_exec(
+        """SELECT company, company_website, industry, company_size,
+                  company_location, designation
+           FROM users WHERE id=%s AND role='recruiter'""",
+        (uid,), one=True
+    )
+    if not recruiter:
+        abort(404)
+
+    return render_template('edit_company_profile.html', recruiter=recruiter)
 
 @app.route('/jobs')
 @login_required()
@@ -509,6 +642,18 @@ if __name__=='__main__':
         cur.execute("SHOW COLUMNS FROM applications LIKE 'resume_analysis'")
         if not cur.fetchone():
             cur.execute("ALTER TABLE applications ADD COLUMN resume_analysis LONGTEXT NULL AFTER resume_score")
+        # Add recruiter company-profile fields to existing installations.
+        user_columns = {
+            'company_website': 'VARCHAR(255) NULL',
+            'industry': 'VARCHAR(120) NULL',
+            'company_size': 'VARCHAR(40) NULL',
+            'company_location': 'VARCHAR(180) NULL',
+            'designation': 'VARCHAR(120) NULL',
+        }
+        for column, definition in user_columns.items():
+            cur.execute(f"SHOW COLUMNS FROM users LIKE '{column}'")
+            if not cur.fetchone():
+                cur.execute(f"ALTER TABLE users ADD COLUMN {column} {definition}")
         # Re-score existing applications after upgrading the matching algorithm.
         cur.execute("""SELECT a.id, a.resume_text, j.skills, j.qualification, j.experience, j.description,
                               j.resume_weight, j.aptitude_weight, j.technical_weight,
